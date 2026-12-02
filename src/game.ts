@@ -206,7 +206,7 @@ export function startGame(canvas: HTMLCanvasElement, hooks: GameHooks, labels0: 
 
   function waterY(x: number) {
     // the bath's surface seen from a little above: further out is lower on screen
-    return clamp(668 + Math.abs(x - 250) * 0.12 + rnd() * 40, 664, 742)
+    return clamp(632 + Math.abs(x - 250) * 0.12 + rnd() * 50, 628, 742)
   }
 
   /** levels j..n slid off toward `side` (the model has already removed them) */
@@ -624,8 +624,8 @@ export function startGame(canvas: HTMLCanvasElement, hooks: GameHooks, labels0: 
         // ten spread over the bath, none hidden by the bucket, none on top of another
         for (let tries = 0; floats.length < 10 && tries < 4000; tries++) {
           const x = 28 + fr() * 330
-          const y = 670 + fr() * 78
-          if (x > 262 && y > 652) continue
+          const y = 634 + fr() * 100
+          if (x > 262 && y > 645) continue
           if (floats.some((q) => Math.abs(q.x - x) < 56 && Math.abs(q.y - y) < 26)) continue
           const idx = dealt++
           floats.push({ spr: fruitSprite(idx, labelFor(idx), R, true), x, y, t: 8, vx: 0, rot: (fr() - 0.5) * 0.2 })

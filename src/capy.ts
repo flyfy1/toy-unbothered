@@ -9,7 +9,9 @@ import { WATER_Y, clamp, hsl, hslStr, makeCanvas, rng, smooth } from './geom'
 const BX = 96
 const BY = 470
 const BW = 336
-const BH = WATER_Y + 6 - BY
+/** the sprites go this far under the water (seen faintly through it) */
+const DEEP = WATER_Y + 40
+const BH = DEEP + 2 - BY
 
 const TOP = '#A47A52'
 const CHEEK = '#C9A87C'
@@ -31,8 +33,8 @@ function headPath(p: Path2D | CanvasRenderingContext2D) {
   // the back of the skull, into the nape
   p.bezierCurveTo(281, 494.5, 294, 502, 300, 516)
   p.bezierCurveTo(305, 532, 306, 560, 304, 590)
-  p.lineTo(302, WATER_Y + 6)
-  p.lineTo(238, WATER_Y + 6)
+  p.lineTo(302, DEEP)
+  p.lineTo(238, DEEP)
   // throat and the underside of the jaw, up to the chin
   p.bezierCurveTo(214, 641, 172, 628, 142, 620)
   p.bezierCurveTo(128, 616, 119, 610, 117, 602)
@@ -48,19 +50,23 @@ function jawPath(p: Path2D | CanvasRenderingContext2D) {
   p.moveTo(113, 597)
   p.bezierCurveTo(128, 599, 146, 600, 156, 602)
   p.quadraticCurveTo(200, 606, JAW_HINGE.x, JAW_HINGE.y + 8)
-  p.lineTo(244, WATER_Y + 6)
-  p.lineTo(238, WATER_Y + 6)
+  p.lineTo(244, DEEP)
+  p.lineTo(238, DEEP)
   p.bezierCurveTo(214, 641, 172, 628, 142, 620)
   p.bezierCurveTo(128, 616, 119, 610, 117, 602)
   p.closePath()
 }
 
 function bodyPath(p: Path2D | CanvasRenderingContext2D) {
-  // the nape rises into a rounded hump of shoulders, then the back runs down into the water
-  p.moveTo(256, 520)
-  p.bezierCurveTo(280, 506, 318, 506, 344, 528)
-  p.bezierCurveTo(368, 548, 394, 604, 426, WATER_Y + 6)
-  p.lineTo(252, WATER_Y + 6)
+  // the nape, a low sliver of shoulders, then the back goes under: the rest of the animal is in the water
+  p.moveTo(258, 528)
+  p.bezierCurveTo(284, 520, 318, 524, 340, 546)
+  p.bezierCurveTo(358, 566, 380, 598, 404, 632)
+  p.lineTo(424, DEEP)
+  // under the head, the chest (only ever seen faintly through the water)
+  p.lineTo(160, DEEP)
+  p.quadraticCurveTo(170, 612, 230, 600)
+  p.lineTo(258, 560)
   p.closePath()
 }
 
@@ -89,7 +95,7 @@ function furAt(x: number, y: number, body: boolean): [number, number, number] {
     c = mix(c, hsl('#B88E63'), (1 - smooth(497, 506, y)) * smooth(130, 150, x) * 0.6)
   }
   // the wet band: 26 px above the water
-  c = mix(c, hsl(WET), smooth(WATER_Y - 30, WATER_Y - 22, y))
+  c = mix(c, hsl(WET), smooth(WATER_Y - 24, WATER_Y - 14, y))
   return c
 }
 
@@ -159,7 +165,7 @@ function paintFur(g: CanvasRenderingContext2D, shape: (p: CanvasRenderingContext
   g.clip()
   g.lineCap = 'round'
   const step = 2.3
-  for (let y = y0; y < WATER_Y - 18; y += step) {
+  for (let y = y0; y < DEEP; y += step) {
     for (let x = x0; x < x1; x += step) {
       const px = x + (rnd() - 0.5) * step * 1.6
       const py = y + (rnd() - 0.5) * step * 1.6
@@ -190,22 +196,22 @@ function paintWet(g: CanvasRenderingContext2D, shape: (p: CanvasRenderingContext
   g.clip()
   const [h, s, l] = hsl(WET)
   // the band darkens toward the water
-  const grd = g.createLinearGradient(0, WATER_Y - 28, 0, WATER_Y)
+  const grd = g.createLinearGradient(0, WATER_Y - 20, 0, WATER_Y)
   grd.addColorStop(0, hslStr(h, s, l, 0))
-  grd.addColorStop(0.35, hslStr(h, s, l - 0.03, 0.75))
+  grd.addColorStop(0.4, hslStr(h, s, l - 0.03, 0.7))
   grd.addColorStop(1, hslStr(h, s, l - 0.1, 0.95))
   g.fillStyle = grd
-  g.fillRect(x0, WATER_Y - 30, x1 - x0, 40)
+  g.fillRect(x0, WATER_Y - 22, x1 - x0, 24)
   // locks, two rows so they overlap
   for (let row = 0; row < 2; row++) {
     let x = x0 + rnd() * 6
     while (x < x1) {
       const w = 6 + rnd() * 4
-      const top = WATER_Y - 20 + row * 6 + rnd() * 6
+      const top = WATER_Y - 15 + row * 5 + rnd() * 8
       const tip = WATER_Y + 1 + rnd() * 4
       const lean = 3 + rnd() * 3
       const L = l + (rnd() - 0.5) * 0.07 + (row ? -0.02 : 0.01)
-      g.fillStyle = hslStr(h, s * 1.05, L, 0.9)
+      g.fillStyle = hslStr(h, s * 1.05, L, 0.6)
       g.beginPath()
       g.moveTo(x, top)
       g.quadraticCurveTo(x + w * 0.1, top + (tip - top) * 0.6, x + lean, tip)
@@ -435,8 +441,8 @@ export function bakeCapy(R: number): CapySprites {
   const bp: [number, number, number][] = []
   // along the hump: the two curves of bodyPath
   const bez = (t: number, a: number, b: number, c: number, d: number) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d
-  for (let t = 0.35; t <= 1; t += 0.035) bp.push([bez(t, 256, 280, 318, 344) + rnd(), bez(t, 520, 506, 506, 528) + 1, -0.2 + t * 0.5 + (rnd() - 0.5) * 0.3])
-  for (let t = 0; t <= 0.8; t += 0.04) bp.push([bez(t, 344, 368, 394, 426) + rnd(), bez(t, 528, 548, 604, WATER_Y + 6) + 1, 0.6 + t * 0.5 + (rnd() - 0.5) * 0.3])
+  for (let t = 0.35; t <= 1; t += 0.035) bp.push([bez(t, 258, 284, 318, 340) + rnd(), bez(t, 528, 520, 524, 546) + 1, -0.2 + t * 0.5 + (rnd() - 0.5) * 0.3])
+  for (let t = 0; t <= 0.8; t += 0.04) bp.push([bez(t, 340, 358, 380, 404) + rnd(), bez(t, 546, 566, 598, 632) + 1, 0.6 + t * 0.5 + (rnd() - 0.5) * 0.3])
   fringe(bg, bp, rnd)
 
   // head
@@ -444,7 +450,7 @@ export function bakeCapy(R: number): CapySprites {
   paintBase(hg, R, headPath, false, rnd)
   paintFur(hg, headPath, false, 104, 308, 492, rnd)
   shadeHead(hg)
-  paintWet(hg, headPath, 200, 306, rnd)
+  paintWet(hg, headPath, 168, 306, rnd)
   paintFace(hg)
   const hp: [number, number, number][] = []
   for (let x = 236; x < 300; x += 2.6) {
@@ -499,6 +505,55 @@ export function headTilt(yawn: number) {
 }
 
 export function drawCapy(g: CanvasRenderingContext2D, S: CapySprites, pose: CapyPose) {
+  // under the surface: the body is only a faint shape through the milky water, fading with depth
+  const tilt0 = headTilt(pose.yawn)
+  for (let i = 0; i < 12; i++) {
+    const y0 = i * 3
+    const y1 = y0 + 3
+    const a = 0.22 * (1 - i / 12) ** 1.6
+    g.save()
+    g.beginPath()
+    g.rect(BX - 20, WATER_Y + 1.5 + y0, BW + 60, y1 - y0)
+    g.clip()
+    g.globalAlpha = a
+    g.translate(0, -pose.rise)
+    put(g, S.body)
+    if (tilt0) {
+      g.translate(HEAD_PIVOT.x, HEAD_PIVOT.y)
+      g.rotate(tilt0)
+      g.translate(-HEAD_PIVOT.x, -HEAD_PIVOT.y)
+    }
+    put(g, S.head)
+    g.restore()
+  }
+  drawCapyAbove(g, S, pose)
+  // the waterline round the animal: wet shade just under it, a bright meniscus on it, a still ring round the neck
+  g.save()
+  const y = WATER_Y + 1.2
+  const sh = g.createLinearGradient(0, y, 0, y + 7)
+  sh.addColorStop(0, 'rgba(48,66,62,0.32)')
+  sh.addColorStop(1, 'rgba(48,66,62,0)')
+  g.fillStyle = sh
+  g.fillRect(118, y, 300, 7)
+  g.strokeStyle = 'rgba(255,255,255,0.55)'
+  g.lineWidth = 1.2
+  g.beginPath()
+  g.moveTo(116, y + 0.4)
+  g.quadraticCurveTo(250, y - 0.6, 412, y + 0.6)
+  g.stroke()
+  g.strokeStyle = 'rgba(255,255,255,0.28)'
+  g.lineWidth = 1
+  g.beginPath()
+  g.ellipse(262, y + 2, 168, 10, 0, 0.08, Math.PI - 0.08)
+  g.stroke()
+  g.strokeStyle = 'rgba(255,255,255,0.14)'
+  g.beginPath()
+  g.ellipse(262, y + 3, 190, 16, 0, 0.12, Math.PI - 0.12)
+  g.stroke()
+  g.restore()
+}
+
+function drawCapyAbove(g: CanvasRenderingContext2D, S: CapySprites, pose: CapyPose) {
   g.save()
   g.translate(0, -pose.rise)
   // only what is above the water shows; the water is opaque

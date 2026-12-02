@@ -231,7 +231,7 @@ export function bakeScene(v: View, paintFruit: FruitPainter): Scene {
   // the far rim, behind the capybara
   for (let x = x0 - 10; x < x1 + 30; ) {
     const w = 46 + rnd() * 40
-    stone(g, x + w / 2, 640 + rnd() * 4, w, 26 + rnd() * 14, rnd, 0.9 + rnd() * 0.3, 1)
+    stone(g, x + w / 2, 600 + rnd() * 4, w, 24 + rnd() * 12, rnd, 0.9 + rnd() * 0.3, 1)
     x += w * (0.72 + rnd() * 0.15)
   }
 
@@ -447,6 +447,15 @@ export function stepSteam(p: Puff[], dt: number, x0: number, x1: number, rnd: ()
 }
 
 export function drawSteam(g: CanvasRenderingContext2D, img: HTMLCanvasElement, p: Puff[], x0: number, x1: number) {
+  // flat mist lying on the surface, drifting right, before it lifts
+  p.forEach((q, i) => {
+    const span = x1 - x0 + 240
+    const x = x0 - 120 + ((((q.x - x0) * 1.7 + q.t * 6 + i * 97) % span) + span) % span
+    const y = WATER_Y + 4 + (i % 4) * 16
+    const r = q.r * 1.3
+    g.globalAlpha = 0.11 + (i % 3) * 0.03
+    g.drawImage(img, x - r, y - r * 0.16, r * 2, r * 0.32)
+  })
   for (const q of p) {
     const u = q.t / q.life
     const x = q.x + q.t * 8

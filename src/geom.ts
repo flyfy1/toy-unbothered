@@ -6,9 +6,9 @@ export const DESIGN_H = 844
 /** the flat top of the head: the shelf the mandarins sit on (centre, width) */
 export const SHELF = { x: 205, y: 500, w: 80 }
 /** water line */
-export const WATER_Y = 650
+export const WATER_Y = 612
 /** the bath's surface, far rim to near rim */
-export const BATH = { y0: 628, y1: 772 }
+export const BATH = { y0: 588, y1: 772 }
 /** level 1's centre sits this far above the shelf line; each level 30 px above the last */
 export const FRUIT_W = 52
 export const FRUIT_H = 38
@@ -18,7 +18,7 @@ export const BUCKET = { x: 320, y: 735 }
 export const LANTERN = { x: 42, y: 452 }
 export const PEEL = { x: 352, y: 706 }
 /** the face: a tap target (head below the shelf) */
-export const FACE = { x0: 110, x1: 300, y0: 515, y1: 650 }
+export const FACE = { x0: 110, x1: 300, y0: 515, y1: 615 }
 
 export interface View {
   /** design px to CSS px */
