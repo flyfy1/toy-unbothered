@@ -14,9 +14,9 @@ export const FRUIT_W = 52
 export const FRUIT_H = 38
 export const LEVEL1_Y = SHELF.y - FRUIT_H / 2 + 5
 /** the bucket on the near rim, the lantern post, the floating curl of peel */
-export const BUCKET = { x: 320, y: 735 }
+export const BUCKET = { x: 354, y: 740 }
 export const LANTERN = { x: 42, y: 452 }
-export const PEEL = { x: 352, y: 706 }
+export const PEEL = { x: 284, y: 716 }
 /** the face: a tap target (head below the shelf) */
 export const FACE = { x0: 110, x1: 300, y0: 515, y1: 615 }
 

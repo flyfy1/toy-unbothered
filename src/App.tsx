@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Hint } from './components/Hint'
 import { MoreMenu } from './components/MoreMenu'
 import { applyMeta, list, t, tx } from './i18n'
-import { startAnalytics } from './analytics'
-import { live, parseWords, stats, syncWordsToUrl, trackLanding, wordsFromUrl } from './share'
+import { startAnalytics, track } from './analytics'
+import { landing, live, parseWords, stats, syncWordsToUrl, trackLanding, wordsFromUrl } from './share'
+import { Tag } from './components/Tag'
 import { type GameApi, startGame } from './game'
 
 const Q = new URLSearchParams(location.search)
@@ -13,6 +14,14 @@ const SHOT = Q.get('shot')
 const OG = SHOT === 'og'
 const MAX = 12
 const OWN = 6
+
+/** The sender's best height (?e=, 1 or 2 digits), when this visit is a recipient's. Read here so the main bundle
+ *  need not load cards.ts (the same rule as stackRival there). */
+function rivalOf(): number | null {
+  if (!landing.recipient && SHOT !== 'rival') return null
+  const m = /^\d{1,2}$/.exec(Q.get('e') || '')
+  return m ? Number(m[0]) : null
+}
 
 type Line = { text: string; id: number; ms: number }
 
@@ -30,6 +39,8 @@ export default function App() {
   const [card, setCard] = useState<string | null>(null)
   const timer = useRef<number | undefined>(undefined)
   const urlTimer = useRef<number | undefined>(undefined)
+  const gaTimer = useRef<number | undefined>(undefined)
+  const [rival] = useState(rivalOf)
 
   const labelsFor = (own: string[]) => [...own.slice(0, OWN), ...list('stack_labels')]
 
@@ -66,6 +77,7 @@ export default function App() {
         },
       },
       labelsFor(initial),
+      initial.length,
     )
     game.current = g
     return () => g.dispose()
@@ -75,9 +87,11 @@ export default function App() {
     setText(value)
     const words = parseWords(value, MAX).slice(0, OWN)
     stats.words = words
-    game.current?.setLabels(labelsFor(words))
+    game.current?.setLabels(labelsFor(words), words.length)
     window.clearTimeout(urlTimer.current)
     urlTimer.current = window.setTimeout(() => syncWordsToUrl(words), 300)
+    window.clearTimeout(gaTimer.current)
+    if (words.length) gaTimer.current = window.setTimeout(() => track('labels_set', { count: words.length }), 2000)
   }
 
   const ui = !OG && SHOT !== 'card' && !Q.has('bare')
@@ -109,6 +123,7 @@ export default function App() {
           <span className="max-w-[320px] rounded-2xl bg-[#FBF6EA]/94 px-3.5 py-1.5 text-center text-[15px] font-medium tracking-wide text-[#2B1C10] shadow-[0_4px_14px_rgba(0,0,0,.3)]">{line.text}</span>
         </div>
       )}
+      {ui && rival !== null && <Tag text={t('stack_rival', { e: rival })} className="top-[96px]" paper="bg-[#FBF6EA] text-[#2B1C10]" />}
       {!SHOT && <Hint text={t('hint_stack')} hidden={touched} />}
       {ui && <MoreMenu current="stack" />}
     </>

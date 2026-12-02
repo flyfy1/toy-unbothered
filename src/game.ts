@@ -4,9 +4,12 @@
 import { Stack, CAP, LEVEL, STEP, type Slide } from './model'
 import { BATH, DESIGN_H, DESIGN_W, FACE, LEVEL1_Y, PEEL, SHELF, type View, WATER_Y, clamp, makeCanvas, rng } from './geom'
 import { type CapyPose, type CapySprites, HEAD_PIVOT, bakeCapy, drawCapy, headTilt } from './capy'
-import { type FruitSprite, clearFruitCache, drawContact, drawFloating, drawFruit, fruitSprite, paintMandarin } from './fruit'
+import { type FruitSprite, clearFruitCache, drawContact, drawFloating, drawFruit, fitLabel, fruitSprite, paintMandarin } from './fruit'
+import { sound } from './sound'
+import { act, track } from './analytics'
+import { offer, peakEvery, sharePeak } from './share'
 import { type Flake, type Puff, type Ring, type Scene, bakePuff, bakeScene, drawRings, drawSnow, drawSteam, makeSnow, makeSteam, spanX, stepSnow, stepSteam } from './scene'
-import { setupCanvas } from './engine/juice'
+import { haptic, setupCanvas } from './engine/juice'
 import { live } from './share'
 
 const Q = new URLSearchParams(location.search)
@@ -44,7 +47,8 @@ export interface GameHooks {
 }
 
 export interface GameApi {
-  setLabels(l: string[]): void
+  /** the labels, the player's own first (`own` of them) */
+  setLabels(l: string[], own: number): void
   dispose(): void
 }
 
@@ -68,6 +72,8 @@ interface Faller {
   wait: number
   /** a yawn's fruit: it slides along the top of the head until it is past the back of it */
   back?: boolean
+  /** a miss: one plop at half gain */
+  half?: boolean
 }
 interface Floater {
   spr: FruitSprite
@@ -107,7 +113,7 @@ const paintBucketFruit = (g: CanvasRenderingContext2D, x: number, y: number, sc:
 /** where level k's centre sits (design px), before the breath */
 const levelY = (k: number) => LEVEL1_Y - LEVEL * (k - 1)
 
-export function startGame(canvas: HTMLCanvasElement, hooks: GameHooks, labels0: string[]): GameApi {
+export function startGame(canvas: HTMLCanvasElement, hooks: GameHooks, labels0: string[], own0 = 0): GameApi {
   const view: View = { s: 1, ox: 0, oy: 0, w: 0, h: 0, dpr: 1, desktop: false }
   const viewNow = view
   let R = 2
@@ -139,6 +145,14 @@ export function startGame(canvas: HTMLCanvasElement, hooks: GameHooks, labels0: 
   let yawns = 0
   let topple: { fr: Faller[]; hs: number[]; bx: number; by: number; th: number; w: number; v: number } | null = null
   let peelSpin = 0
+  let touched = false
+  let visitPlaced = 0
+  let visitFallen = 0
+  let lastTouch = 0
+  let plopAt = -1
+  let plopRun = 0
+  /** how many of the labels (from the front) are the player's own */
+  let own = own0
   let ease = 0
   let t = 0
   let acc = 0
@@ -178,6 +192,26 @@ export function startGame(canvas: HTMLCanvasElement, hooks: GameHooks, labels0: 
   const labelFor = (i: number) => labels[i % labels.length] ?? ''
   const spr = (idx: number, label: string) => fruitSprite(idx, label, R)
 
+  // ---------- lines (spec section 5): each once per visit unless noted ----------
+  const said = new Set<string>()
+  function say(key: string, vars: Record<string, string | number> = {}, once = true, ms = 2800) {
+    if (SHOT) return
+    if (once && said.has(key)) return
+    said.add(key)
+    hooks.onLine?.(key, vars, ms)
+  }
+  let falls = 0
+  let faceTaps = 0
+  let blinkT = -1
+  /** the share card's picture: a new one only at the peaks that draw a card; in between the last one stands */
+  let lastSnap: HTMLCanvasElement | null = null
+  const peak = (fresh: boolean) => {
+    if (fresh || !lastSnap) lastSnap = snapshot()
+    return { snap: lastSnap, data: { n: Math.max(best, model.n), f: fallen, y: yawns } }
+  }
+  let first8 = false
+  let firstFall = false
+
   // ---------- the model in time ----------
   function land(x: number) {
     if (!carried) return
@@ -187,18 +221,42 @@ export function startGame(canvas: HTMLCanvasElement, hooks: GameHooks, labels0: 
     const d = model.drop(o)
     if (d.kind === 'miss') {
       // glances off and falls in the water
-      fallers.push({ spr: spr(carried.idx, carried.label), x, y: levelY(n + 1), vx: Math.sign(o) * 90, vy: -60, rot: 0, vr: Math.sign(o) * 4, wy: waterY(x + Math.sign(o) * 60), wait: 0 })
+      fallers.push({ spr: spr(carried.idx, carried.label), x, y: levelY(n + 1), vx: Math.sign(o) * 90, vy: -60, rot: 0, vr: Math.sign(o) * 4, wy: waterY(x + Math.sign(o) * 60), wait: 0, half: true })
+      say('stack_miss')
+      track('miss', { n })
     } else {
       levels.push({ idx: carried.idx, label: carried.label, at: t })
       placed++
+      visitPlaced++
       store.set('stack.placed', placed)
       earT = t
+      sound.land()
+      haptic(8)
       rings.push({ x: 262, y: WATER_Y + 2, t: 0, big: 1 })
       if (model.n > best) {
         best = model.n
         store.set('stack.best', best)
       }
       hooks.onCount(model.n, best)
+      act('place')
+      track('place', { n: model.n, off: Math.abs(o) <= 4 ? 0 : Math.abs(o) <= 10 ? 1 : 2 })
+      // the player's own label wins the toast; "it knows" waits for the next landing
+      if (carried.idx < own && !said.has('stack_own')) say('stack_own', { w: fitLabel(carried.label).text })
+      else if (!said.has('stack_first')) say('stack_first')
+      if (model.n === 3 && !said.has('stack_blink')) {
+        blinkT = t
+        say('stack_blink')
+      }
+      if (model.n === 8) {
+        say('stack_eight')
+        if (!first8) {
+          first8 = true
+          sharePeak('stack', peak(true))
+        }
+      } else if (model.n < CAP) {
+        const fresh = [1, 5, 20, 50].includes(placed)
+        peakEvery('stack', placed, peak(fresh))
+      }
       if (model.n >= CAP) yawn()
     }
     carried = null
@@ -206,7 +264,8 @@ export function startGame(canvas: HTMLCanvasElement, hooks: GameHooks, labels0: 
 
   function waterY(x: number) {
     // the bath's surface seen from a little above: further out is lower on screen
-    return clamp(632 + Math.abs(x - 250) * 0.12 + rnd() * 50, 628, 742)
+    // (not behind the bucket's heap at the right of the near rim)
+    return clamp(632 + Math.abs(x - 250) * 0.12 + rnd() * 50, 628, x > 300 ? 694 : 742)
   }
 
   /** levels j..n slid off toward `side` (the model has already removed them) */
@@ -219,14 +278,32 @@ export function startGame(canvas: HTMLCanvasElement, hooks: GameHooks, labels0: 
       fallers.push({ spr: spr(lv.idx, lv.label), x, y: levelY(k) - pose.rise, vx, vy: -20 - rnd() * 30, rot: 0, vr: sl.side * (1.5 + rnd() * 2), wy: waterY(x + vx * 0.6), wait: i * 0.03 })
     })
     fallen += gone.length
+    visitFallen += gone.length
     store.set('stack.fallen', fallen)
     hooks.onCount(model.n, best)
+    falls++
+    if (falls <= 3 || falls % 3 === 0) say('stack_fall', { k: gone.length }, false)
+    act('topple')
+    track('topple', { lost: gone.length, kept: model.n })
+    // the card's picture: the fruit is still where the pile was (the fallers have not moved yet)
+    if (!firstFall) {
+      firstFall = true
+      sharePeak('stack', peak(true))
+    }
   }
 
   function yawn() {
     yawnT = t
     yawns++
+    act('yawn')
+    track('yawn', { n: yawns })
+    say('stack_yawn', {}, false, 3200)
+    sharePeak('stack', peak(true))
+    // the event link: beside the head, 2.6 s after the line
+    offer('stack', 'calm', () => screenOf(SHELF.x - 40, SHELF.y - 30), 2600)
   }
+
+  const screenOf = (x: number, y: number) => [view.ox + x * view.s, view.oy + (y + ease) * view.s] as const
 
   /** the picture for the share card: the head and the stack, drawn again into a wide frame (the card's window
    *  is about 1.9 : 1, so the scene is re-baked wider than the phone's) */
@@ -258,6 +335,16 @@ export function startGame(canvas: HTMLCanvasElement, hooks: GameHooks, labels0: 
   function update(dt: number) {
     t += dt
     pose.rise = 0.75 * (1 - Math.cos((t * Math.PI * 2) / 4))
+    // the blink at three high: shut and back to half in 0.3 s (the eye never opens wider than half)
+    if (blinkT >= 0) {
+      const u = (t - blinkT) / 0.3
+      pose.lid = u >= 1 ? 0 : 2 * Math.sin(u * Math.PI)
+      if (u >= 1) blinkT = -1
+    }
+    if (touched) {
+      if (!SHOT) sound.water(t)
+      if (model.n > 0 && t - lastTouch > 20) say('stack_wait')
+    }
     if (yawnT < 0) stepModel(dt)
     // the ear flick: 20 degrees and back in 0.3 s
     if (earT >= 0) {
@@ -343,6 +430,14 @@ export function startGame(canvas: HTMLCanvasElement, hooks: GameHooks, labels0: 
       }
       if (f.y >= f.wy) {
         fallers.splice(i, 1)
+        // a run of plops goes a little lower each time
+        plopRun = t - plopAt < 0.4 ? plopRun + 1 : 0
+        plopAt = t
+        if (!SHOT) {
+          sound.plop(Math.pow(0.94, Math.min(plopRun, 10)), f.half ? 0.5 : 1)
+          haptic(5)
+        }
+        if (floats.length + 1 === 10) say('stack_yuzu')
         rings.push({ x: f.x, y: f.wy + 4, t: 0, big: 0.7 }, { x: f.x, y: f.wy + 4, t: -0.12, big: 0.9 }, { x: f.x, y: f.wy + 4, t: -0.26, big: 1.1 })
         floats.push({ spr: fruitSprite(f.spr.idx, f.spr.label, R, true), x: f.x, y: f.wy, t: 0, vx: Math.sign(f.vx || 1) * (2 + rnd() * 3), rot: (rnd() - 0.5) * 0.3 })
         if (floats.length > MAX_FLOAT) {
@@ -503,7 +598,13 @@ export function startGame(canvas: HTMLCanvasElement, hooks: GameHooks, labels0: 
     const p = toDesign(e)
     const on = onTarget(p)
     press = { x: p.x, y: p.y, at: performance.now(), on }
-    hooks.onFirst?.()
+    lastTouch = t
+    if (!touched) {
+      touched = true
+      hooks.onFirst?.()
+      track('play_start')
+    }
+    sound.unlock()
     if (on) return
     if (!carried) newCarry(p.x)
   }
@@ -520,8 +621,14 @@ export function startGame(canvas: HTMLCanvasElement, hooks: GameHooks, labels0: 
     press = null
     if (pr.on) {
       if (performance.now() - pr.at < TAP_MS && Math.hypot(p.x - pr.x, p.y - pr.y) < TAP_PX) {
-        if (pr.on === 'face') earT = t
-        else peelSpin = 0.6
+        if (pr.on === 'face') {
+          earT = t
+          sound.flick()
+          if (++faceTaps === 3) say('stack_dnd')
+        } else {
+          peelSpin = 0.6
+          offer('stack', 'peel', () => screenOf(PEEL.x, PEEL.y - 14))
+        }
       }
       return
     }
@@ -625,7 +732,7 @@ export function startGame(canvas: HTMLCanvasElement, hooks: GameHooks, labels0: 
         for (let tries = 0; floats.length < 10 && tries < 4000; tries++) {
           const x = 28 + fr() * 330
           const y = 634 + fr() * 100
-          if (x > 262 && y > 645) continue
+          if ((x > 300 && y > 694) || Math.hypot(x - PEEL.x, y - PEEL.y) < 44) continue
           if (floats.some((q) => Math.abs(q.x - x) < 56 && Math.abs(q.y - y) < 26)) continue
           const idx = dealt++
           floats.push({ spr: fruitSprite(idx, labelFor(idx), R, true), x, y, t: 8, vx: 0, rot: (fr() - 0.5) * 0.2 })
@@ -655,6 +762,26 @@ export function startGame(canvas: HTMLCanvasElement, hooks: GameHooks, labels0: 
 
   if (SHOT) setupShot(SHOT)
   else hooks.onCount(0, best)
+
+  // line 11: the winter solstice (21 to 23 December, device date; ?date=YYYY-MM-DD overrides it)
+  const dq = /^\d{4}-(\d{2})-(\d{2})$/.exec(Q.get('date') || '')
+  const today = dq ? [Number(dq[1]), Number(dq[2])] : [new Date().getMonth() + 1, new Date().getDate()]
+  const solstice = today[0] === 12 && today[1] >= 21 && today[1] <= 23
+  if (solstice) {
+    if (SHOT) hooks.onLine?.('stack_solstice', {}, 6000)
+    else window.setTimeout(() => say('stack_solstice', {}, true, 4200), 900)
+  }
+
+  // session_stack: on leaving, once per new count
+  let sentSession = ''
+  const onVis = () => {
+    if (document.visibilityState !== 'hidden' || SHOT) return
+    const key = `${placed}:${fallen}`
+    if (!visitPlaced || key === sentSession) return
+    sentSession = key
+    track('session_stack', { placed: visitPlaced, best, fallen: visitFallen })
+  }
+  document.addEventListener('visibilitychange', onVis)
   requestAnimationFrame(() => requestAnimationFrame(() => hooks.onReady()))
 
   if (DEV) {
@@ -671,10 +798,12 @@ export function startGame(canvas: HTMLCanvasElement, hooks: GameHooks, labels0: 
   void BATH
 
   return {
-    setLabels(l: string[]) {
+    setLabels(l: string[], k: number) {
       labels = l.length ? l : labels
+      own = k
     },
     dispose() {
+      document.removeEventListener('visibilitychange', onVis)
       cancelAnimationFrame(raf)
       disposeCanvas()
       canvas.removeEventListener('pointerdown', down)
