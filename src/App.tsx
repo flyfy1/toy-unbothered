@@ -5,7 +5,7 @@ import { Hint } from './components/Hint'
 import { MoreMenu } from './components/MoreMenu'
 import { applyMeta, list, t, tx } from './i18n'
 import { startAnalytics, track } from './analytics'
-import { landing, live, parseWords, stats, syncWordsToUrl, trackLanding, wordsFromUrl } from './share'
+import { arrive, landing, live, parseWords, stats, syncWordsToUrl, trackLanding, wordsFromUrl } from './share'
 import { Tag } from './components/Tag'
 import { type GameApi, startGame } from './game'
 
@@ -50,6 +50,9 @@ export default function App() {
     if (!SHOT) {
       startAnalytics('stack')
       trackLanding({ words: initial.length })
+      // a portal visit (pack's mandarins, the ones that did not fit in the boot): a tag below the count (top-[54px])
+      // and the line toasts and rival tag (top-[96px]), on the rival tag's paper. arrive() shows it once per page.
+      void arrive('stack', ['top-[140px]', 'bg-[#FBF6EA] text-[#2B1C10] font-medium'])
     }
     const g = startGame(
       ref.current!,
