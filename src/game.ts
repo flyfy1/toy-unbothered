@@ -725,11 +725,14 @@ export function startGame(canvas: HTMLCanvasElement, hooks: GameHooks, labels0: 
         rings.splice(0, rings.length, ...rings.filter((r) => r.big < 1 || r.t < 0.6).slice(-1))
         break
       }
+      case 'og':
       case 'float': {
-        place([2, -3])
+        // og (the 1200 x 630 link preview): five on the head and a few in the water
+        const og = shot === 'og'
+        place(og ? [3, -3, 4, -2, 2] : [2, -3])
         const fr = rng(17)
         // ten spread over the bath, none hidden by the bucket, none on top of another
-        for (let tries = 0; floats.length < 10 && tries < 4000; tries++) {
+        for (let tries = 0; floats.length < (og ? 6 : 10) && tries < 4000; tries++) {
           const x = 28 + fr() * 330
           const y = 634 + fr() * 100
           if ((x > 300 && y > 694) || Math.hypot(x - PEEL.x, y - PEEL.y) < 44) continue
