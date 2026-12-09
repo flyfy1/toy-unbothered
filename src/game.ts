@@ -340,8 +340,9 @@ export function startGame(canvas: HTMLCanvasElement, hooks: GameHooks, labels0: 
     gone.forEach((lv, i) => {
       const k = sl.from + i
       const x = SHELF.x + sl.lost[i]
-      // each one is thrown a little differently, so they do not all come down in one heap
-      const [lx, wy] = landAt(() => x + sl.side * (30 + rnd() * 160) * 0.6)
+      // each one is thrown a little differently, so they do not all come down in one heap (none past x 296, where
+      // the bucket's heap would hide it)
+      const [lx, wy] = landAt(() => Math.min(296, x + sl.side * (30 + rnd() * 160) * 0.6))
       const vx = (lx - x) / 0.6
       fallers.push({ spr: spr(lv.idx, lv.label), x, y: levelY(k) - pose.rise, vx, vy: -20 - rnd() * 30, rot: 0, vr: sl.side * (1.5 + rnd() * 2), wy, lx, wait: i * 0.03 })
     })
