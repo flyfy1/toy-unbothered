@@ -28,6 +28,21 @@ type Line = { text: string; id: number; ms: number }
 /** dark pills (stack keeps the dark ones in the shared MoreMenu) */
 const PILL = 'inline-flex min-h-[34px] items-center rounded-full border border-white/12 bg-[#1C2433]/70 px-[14px] text-[15px] font-medium leading-none text-white/90 shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_4px_14px_rgba(0,0,0,.25)] backdrop-blur-md'
 
+/** Where the hint goes: its default place (80 px from the bottom, centred) is white text on the snowy rocks and runs
+ *  into the bucket of oranges, the thing it says to press. It goes on the open water, on a cream pill, to the left
+ *  of the bucket (`right` narrows the strip it is centred in). */
+const hintTopFor = (): { top: number; right: number } => {
+  // the same fit as game.ts: design px (390 x 844) to CSS px
+  const W = window.innerWidth
+  const H = window.innerHeight
+  const desktop = W > H * 1.1
+  const s = desktop ? Math.min(1.4, H / 640) : Math.min(W / 390, H / 844)
+  const ox = desktop ? W / 2 - 240 * s : (W - 390 * s) / 2
+  const oy = H - 844 * s
+  // centred on design x 150 (the bucket starts at about 314), top edge at design y 655 (the water runs 612 to 735)
+  return { top: Math.round(oy + 655 * s), right: Math.max(0, Math.round(W - 2 * (ox + 150 * s))) }
+}
+
 export default function App() {
   const ref = useRef<HTMLCanvasElement>(null)
   const game = useRef<GameApi | null>(null)
@@ -35,6 +50,12 @@ export default function App() {
   const [text, setText] = useState(() => initial.join(', '))
   const [n, setN] = useState(0)
   const [touched, setTouched] = useState(false)
+  const [hintTop, setHintTop] = useState(hintTopFor)
+  useEffect(() => {
+    const on = () => setHintTop(hintTopFor())
+    window.addEventListener('resize', on)
+    return () => window.removeEventListener('resize', on)
+  }, [])
   const [line, setLine] = useState<Line | null>(null)
   const [card, setCard] = useState<string | null>(null)
   const timer = useRef<number | undefined>(undefined)
@@ -127,7 +148,7 @@ export default function App() {
         </div>
       )}
       {ui && rival !== null && <Tag text={t('stack_rival', { e: rival })} className="top-[96px]" paper="bg-[#FBF6EA] text-[#2B1C10]" />}
-      {!SHOT && <Hint text={t('hint_stack')} hidden={touched} />}
+      {!SHOT && <Hint text={t('hint_stack')} hidden={touched} light {...hintTop} />}
       {ui && <MoreMenu current="stack" />}
     </>
   )
