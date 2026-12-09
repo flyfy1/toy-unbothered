@@ -8,7 +8,7 @@ import { WATER_Y, clamp, hsl, hslStr, makeCanvas, rng, smooth } from './geom'
 /** the sprites' box in design px */
 const BX = 96
 const BY = 470
-const BW = 336
+const BW = 350
 /** the sprites go this far under the water (seen faintly through it) */
 const DEEP = WATER_Y + 40
 const BH = DEEP + 2 - BY
@@ -23,50 +23,60 @@ const WET = '#6E4F36'
 export const EYE = { x: 236, y: 518 }
 export const EAR = { x: 272, y: 500 }
 export const HEAD_PIVOT = { x: 292, y: 610 }
-const JAW_HINGE = { x: 234, y: 606 }
+const JAW_HINGE = { x: 178, y: 589 }
+/** the mouth line, corner to front (the upper lip stays; the lower lip drops with the jaw) */
+const LIP: [number, number][] = [[170, 584.5], [158, 585], [140, 585.2], [124, 583.6], [112, 581]]
+/** where the throat goes into the water: in front of this the chin is clear of the surface */
+const THROAT_X = 180
 
 function headPath(p: Path2D | CanvasRenderingContext2D) {
-  p.moveTo(124, 499)
-  // the flat top, from above the nose to behind the eye
+  p.moveTo(132, 499.5)
+  // the flat top, from above the nose to behind the eye (the shelf: unchanged)
   p.lineTo(200, 496.5)
   p.lineTo(262, 495)
   // the back of the skull, into the nape
   p.bezierCurveTo(281, 494.5, 294, 502, 300, 516)
   p.bezierCurveTo(305, 532, 306, 560, 304, 590)
   p.lineTo(302, DEEP)
-  p.lineTo(238, DEEP)
-  // throat and the underside of the jaw, up to the chin
-  p.bezierCurveTo(214, 641, 172, 628, 142, 620)
-  p.bezierCurveTo(128, 616, 119, 610, 117, 602)
-  // the front of the muzzle: blunt, near vertical
-  p.bezierCurveTo(113, 598, 111, 592, 111, 584)
-  // the nose pad bulges a little at the top front
-  p.bezierCurveTo(110, 560, 107, 534, 108, 520)
-  p.bezierCurveTo(109, 504, 116, 499, 124, 499)
+  p.lineTo(206, DEEP)
+  // the throat comes out of the water; the underside of the jaw rises to the chin, clear of the surface
+  p.lineTo(THROAT_X + 8, 616)
+  p.bezierCurveTo(170, 608.5, 152, 604.5, 137, 602.5)
+  p.bezierCurveTo(127, 601.5, 119.5, 597.5, 117.5, 590.5)
+  // lower lip, tucked in behind the upper one
+  p.bezierCurveTo(116.5, 586.5, 114.5, 583, 112, 581)
+  // the front of the muzzle: blunt, full, leaning a little forward of the lip
+  p.bezierCurveTo(106.5, 574, 103.5, 560, 103, 544)
+  // the nose: a round corner, not a box corner
+  p.bezierCurveTo(102.6, 527, 105, 513, 112.5, 506)
+  p.bezierCurveTo(117.5, 501.4, 124.5, 499.6, 132, 499.5)
   p.closePath()
 }
 
 function jawPath(p: Path2D | CanvasRenderingContext2D) {
-  p.moveTo(113, 597)
-  p.bezierCurveTo(128, 599, 146, 600, 156, 602)
-  p.quadraticCurveTo(200, 606, JAW_HINGE.x, JAW_HINGE.y + 8)
-  p.lineTo(244, DEEP)
-  p.lineTo(238, DEEP)
-  p.bezierCurveTo(214, 641, 172, 628, 142, 620)
-  p.bezierCurveTo(128, 616, 119, 610, 117, 602)
+  p.moveTo(LIP[4][0], LIP[4][1])
+  p.bezierCurveTo(124, 583.6, 140, 585.2, 158, 585)
+  p.lineTo(LIP[0][0], LIP[0][1])
+  // back to the hinge and down into the throat
+  p.lineTo(196, 596)
+  p.lineTo(198, 620)
+  p.lineTo(THROAT_X + 8, 616)
+  p.bezierCurveTo(170, 608.5, 152, 604.5, 137, 602.5)
+  p.bezierCurveTo(127, 601.5, 119.5, 597.5, 117.5, 590.5)
+  p.bezierCurveTo(116.5, 586.5, 114.5, 583, 112, 581)
   p.closePath()
 }
 
 function bodyPath(p: Path2D | CanvasRenderingContext2D) {
-  // the nape, a low sliver of shoulders, then the back goes under: the rest of the animal is in the water
-  p.moveTo(258, 528)
-  p.bezierCurveTo(284, 520, 318, 524, 340, 546)
-  p.bezierCurveTo(358, 566, 380, 598, 404, 632)
-  p.lineTo(424, DEEP)
-  // under the head, the chest (only ever seen faintly through the water)
+  // behind the whole back of the head (so the head can fade into it), a dip at the nape, then the round of the
+  // shoulders, which goes under further back: the rest of the animal is in the water
+  p.moveTo(246, 532)
+  p.bezierCurveTo(270, 521, 298, 515, 324, 518)
+  p.bezierCurveTo(356, 523, 386, 558, 412, 612)
+  p.lineTo(444, DEEP)
   p.lineTo(160, DEEP)
   p.quadraticCurveTo(170, 612, 230, 600)
-  p.lineTo(258, 560)
+  p.lineTo(246, 560)
   p.closePath()
 }
 
@@ -80,22 +90,25 @@ function furAt(x: number, y: number, body: boolean): [number, number, number] {
   ]
   let c = top
   if (body) {
-    // the back: a little darker going back and down
-    c = mix(c, hsl('#8C6646'), smooth(300, 380, x) * 0.7)
+    // the back: darker and cooler going back and down, away from the lantern
+    c = mix(c, hsl('#7E5E44'), 0.35 + smooth(300, 400, x) * 0.5)
   } else {
-    // cheek and under the jaw: the lower half of the head behind the muzzle
-    const ck = smooth(530, 615, y) * smooth(120, 200, x) * (1 - smooth(270, 304, x) * 0.6)
-    c = mix(c, hsl(CHEEK), ck * 0.7)
-    // front of the muzzle
-    c = mix(c, hsl(MUZZLE), 1 - smooth(116, 146, x + (y - 540) * 0.08))
-    // around the eye
-    const de = Math.hypot((x - EYE.x) / 17, (y - EYE.y) / 11)
-    c = mix(c, hsl(EYE_RING), (1 - smooth(0.6, 1.15, de)) * 0.9)
-    // the flat top catches the dusk light
-    c = mix(c, hsl('#B88E63'), (1 - smooth(497, 506, y)) * smooth(130, 150, x) * 0.6)
+    // cheek and under the jaw: paler, the lower half of the head behind the muzzle
+    const ck = smooth(528, 600, y) * smooth(132, 196, x) * (1 - smooth(262, 304, x) * 0.7)
+    c = mix(c, hsl(CHEEK), ck * 0.62)
+    // the muzzle: darker, short fur, strongest at the nose and along the lip
+    const mz = 1 - smooth(112, 152, x + (y - 540) * 0.1)
+    c = mix(c, hsl(MUZZLE), mz * 0.62)
+    // the chin and lower lip: paler again
+    c = mix(c, hsl('#B8966E'), smooth(584, 592, y) * (1 - smooth(140, 176, x)) * 0.55)
+    // around the eye: the darker ring of short fur
+    const de = Math.hypot((x - EYE.x) / 19, (y - EYE.y) / 12)
+    c = mix(c, hsl(EYE_RING), (1 - smooth(0.55, 1.15, de)) * 0.9)
+    // the flat top catches the sky
+    c = mix(c, hsl('#B38D66'), (1 - smooth(497, 507, y)) * smooth(130, 150, x) * 0.6)
   }
-  // the wet band: 26 px above the water
-  c = mix(c, hsl(WET), smooth(WATER_Y - 24, WATER_Y - 14, y))
+  // the wet band: 26 px above the water (the chin is dry: it is clear of the surface)
+  c = mix(c, hsl(WET), smooth(WATER_Y - 24, WATER_Y - 14, y) * (body ? 1 : smooth(THROAT_X - 6, THROAT_X + 34, x)))
   return c
 }
 
@@ -189,7 +202,7 @@ function paintFur(g: CanvasRenderingContext2D, shape: (p: CanvasRenderingContext
 }
 
 /** the wet band: darker, clumped into pointed locks 6 to 10 px wide that hang to the water */
-function paintWet(g: CanvasRenderingContext2D, shape: (p: CanvasRenderingContext2D) => void, x0: number, x1: number, rnd: () => number) {
+function paintWet(g: CanvasRenderingContext2D, shape: (p: CanvasRenderingContext2D) => void, x0: number, x1: number, rnd: () => number, soft = 0) {
   g.save()
   g.beginPath()
   shape(g)
@@ -201,13 +214,21 @@ function paintWet(g: CanvasRenderingContext2D, shape: (p: CanvasRenderingContext
   grd.addColorStop(0.4, hslStr(h, s, l - 0.03, 0.7))
   grd.addColorStop(1, hslStr(h, s, l - 0.1, 0.95))
   g.fillStyle = grd
-  g.fillRect(x0, WATER_Y - 22, x1 - x0, 24)
+  if (soft) {
+    // the band comes in over `soft` px, so the throat has no step where it starts
+    for (let i = 0; i < 8; i++) {
+      g.globalAlpha = (i + 0.5) / 8
+      g.fillRect(x0 + (soft * i) / 8, WATER_Y - 22, soft / 8 + 0.5, 24)
+    }
+    g.globalAlpha = 1
+    g.fillRect(x0 + soft, WATER_Y - 22, x1 - x0 - soft, 24)
+  } else g.fillRect(x0, WATER_Y - 22, x1 - x0, 24)
   // locks, two rows so they overlap
   for (let row = 0; row < 2; row++) {
     let x = x0 + rnd() * 6
     while (x < x1) {
       const w = 6 + rnd() * 4
-      const top = WATER_Y - 15 + row * 5 + rnd() * 8
+      const top = WATER_Y - 15 + row * 5 + rnd() * 8 + (soft ? Math.max(0, 1 - (x - x0) / soft) * 9 : 0)
       const tip = WATER_Y + 1 + rnd() * 4
       const lean = 3 + rnd() * 3
       const L = l + (rnd() - 0.5) * 0.07 + (row ? -0.02 : 0.01)
@@ -252,144 +273,212 @@ function shadeHead(g: CanvasRenderingContext2D) {
   g.beginPath()
   headPath(g)
   g.clip()
-  // the front plane of the muzzle turns away from the light a little
-  let grd = g.createLinearGradient(108, 0, 134, 0)
-  grd.addColorStop(0, 'rgba(30,18,10,0.28)')
-  grd.addColorStop(1, 'rgba(30,18,10,0)')
+  // 1. the form: a box with round corners under a dusk sky. The side plane darkens down and back.
+  let grd = g.createLinearGradient(150, 500, 290, 640)
+  grd.addColorStop(0, 'rgba(24,18,22,0)')
+  grd.addColorStop(0.45, 'rgba(24,18,22,0.10)')
+  grd.addColorStop(1, 'rgba(24,18,22,0.46)')
   g.fillStyle = grd
-  g.fillRect(100, 490, 40, 170)
-  // the side of the head under the top edge: a crisp change of plane, which is what makes the top flat
-  grd = g.createLinearGradient(0, 497, 0, 512)
-  grd.addColorStop(0, 'rgba(255,235,200,0.0)')
-  grd.addColorStop(0.35, 'rgba(255,235,200,0.10)')
-  grd.addColorStop(0.5, 'rgba(40,24,12,0.10)')
-  grd.addColorStop(1, 'rgba(40,24,12,0)')
+  g.fillRect(100, 490, 215, 170)
+  // 2. the top plane: a cool strip of sky light, then the crisp turn into the side (this is what makes it flat)
+  grd = g.createLinearGradient(0, 495, 0, 514)
+  grd.addColorStop(0, 'rgba(206,220,238,0.30)')
+  grd.addColorStop(0.3, 'rgba(206,220,238,0.14)')
+  grd.addColorStop(0.5, 'rgba(34,22,16,0.14)')
+  grd.addColorStop(1, 'rgba(34,22,16,0)')
   g.fillStyle = grd
-  g.fillRect(118, 494, 170, 20)
-  // the cheek's bulge: lit above, shadow along the jaw line under it
-  const ck = g.createRadialGradient(214, 574, 4, 214, 582, 54)
-  ck.addColorStop(0, 'rgba(255,240,215,0.16)')
-  ck.addColorStop(0.7, 'rgba(255,240,215,0.04)')
-  ck.addColorStop(1, 'rgba(255,240,215,0)')
+  g.fillRect(118, 494, 180, 22)
+  // 3. the lantern: the only warm light, low and in front of the face. It lights the muzzle and the cheek.
+  g.globalCompositeOperation = 'soft-light'
+  let lg = g.createRadialGradient(92, 548, 6, 92, 548, 150)
+  lg.addColorStop(0, 'rgba(255,196,120,0.95)')
+  lg.addColorStop(0.45, 'rgba(255,190,116,0.45)')
+  lg.addColorStop(1, 'rgba(255,190,116,0)')
+  g.fillStyle = lg
+  g.fillRect(96, 490, 220, 170)
+  g.globalCompositeOperation = 'source-over'
+  lg = g.createRadialGradient(100, 548, 4, 100, 548, 78)
+  lg.addColorStop(0, 'rgba(255,206,140,0.30)')
+  lg.addColorStop(1, 'rgba(255,206,140,0)')
+  g.fillStyle = lg
+  g.fillRect(96, 490, 100, 140)
+  // 4. the cheek: a low round swell behind the mouth, lit above, turning under toward the jaw
+  const ck = g.createRadialGradient(206, 556, 4, 210, 566, 50)
+  ck.addColorStop(0, 'rgba(255,236,206,0.20)')
+  ck.addColorStop(0.6, 'rgba(255,236,206,0.06)')
+  ck.addColorStop(1, 'rgba(255,236,206,0)')
   g.fillStyle = ck
-  g.fillRect(150, 520, 140, 120)
-  // the form: the head is a box lit from the upper left; the side darkens going down and back
-  grd = g.createLinearGradient(0, 500, 0, 650)
-  grd.addColorStop(0, 'rgba(255,236,205,0.10)')
-  grd.addColorStop(0.35, 'rgba(255,236,205,0)')
-  grd.addColorStop(0.7, 'rgba(36,22,12,0.10)')
-  grd.addColorStop(1, 'rgba(36,22,12,0.34)')
-  g.fillStyle = grd
-  g.fillRect(100, 490, 210, 170)
-  // the jaw line: from the corner of the mouth back under the cheek, a soft groove (wide soft strokes, no filter)
+  g.fillRect(150, 510, 130, 110)
   g.lineCap = 'round'
-  for (const [w, a] of [[9, 0.05], [5, 0.07], [2, 0.08]] as const) {
-    g.strokeStyle = `rgba(48,28,14,${a})`
+  for (const [w, a] of [[12, 0.05], [7, 0.07], [3, 0.09]] as const) {
+    g.strokeStyle = `rgba(40,24,14,${a})`
     g.lineWidth = w
     g.beginPath()
-    g.moveTo(158, 605)
-    g.bezierCurveTo(190, 612, 222, 616, 246, 612)
+    g.moveTo(172, 590)
+    g.bezierCurveTo(196, 604, 228, 608, 256, 598)
     g.stroke()
   }
-  // under the jaw: in shadow
-  grd = g.createLinearGradient(0, 604, 0, 640)
-  grd.addColorStop(0, 'rgba(40,24,12,0.06)')
-  grd.addColorStop(1, 'rgba(40,24,12,0.42)')
+  // 5. the muzzle swells in front of the cheek: a soft groove between them, from under the eye to the mouth corner
+  for (const [w, a] of [[10, 0.04], [5, 0.06]] as const) {
+    g.strokeStyle = `rgba(40,24,14,${a})`
+    g.lineWidth = w
+    g.beginPath()
+    g.moveTo(176, 532)
+    g.bezierCurveTo(166, 550, 164, 568, 171, 583)
+    g.stroke()
+  }
+  // 6. under the chin and the jaw: turned away from everything
+  grd = g.createLinearGradient(0, 590, 0, 612)
+  grd.addColorStop(0, 'rgba(30,18,10,0)')
+  grd.addColorStop(1, 'rgba(30,18,10,0.50)')
   g.fillStyle = grd
-  g.beginPath()
-  jawPath(g)
-  g.fill()
-  // the back of the head is further from the lantern
-  grd = g.createLinearGradient(246, 0, 306, 0)
-  grd.addColorStop(0, 'rgba(30,20,14,0)')
-  grd.addColorStop(1, 'rgba(30,20,14,0.12)')
+  g.fillRect(110, 590, 90, 26)
+  // 7. the back of the head is further from the lantern
+  grd = g.createLinearGradient(240, 0, 306, 0)
+  grd.addColorStop(0, 'rgba(26,20,22,0)')
+  grd.addColorStop(1, 'rgba(26,20,22,0.20)')
   g.fillStyle = grd
-  g.fillRect(246, 490, 64, 170)
-  // a thin dark edge round the head's front, top and jaw (not the back: the head flows into the neck)
+  g.fillRect(240, 490, 70, 170)
+  g.restore()
+  // 8. the edge: a thin dark line under the chin and jaw only; the lit front needs none
   g.save()
   g.beginPath()
-  g.rect(90, 480, 192, 190)
+  g.rect(104, 588, 80, 30)
   g.clip()
-  g.strokeStyle = 'rgba(34,20,10,0.35)'
-  g.lineWidth = 2.4
+  g.strokeStyle = 'rgba(30,18,10,0.45)'
+  g.lineWidth = 1.6
   g.beginPath()
   headPath(g)
   g.stroke()
   g.restore()
+  // a warm rim on the front of the muzzle, where it faces the lantern
+  g.save()
+  g.beginPath()
+  g.rect(98, 512, 16, 70)
+  g.clip()
+  g.strokeStyle = 'rgba(255,210,150,0.50)'
+  g.lineWidth = 1.4
+  g.beginPath()
+  headPath(g)
+  g.stroke()
   g.restore()
 }
 
 function paintFace(g: CanvasRenderingContext2D) {
-  // eye socket: a slight hollow under the brow, the brow ridge lit above it
+  // the eye's hollow: set under the edge of the top plane, a paler lower lid bag under it
   g.save()
-  g.fillStyle = 'rgba(48,30,16,0.18)'
+  g.fillStyle = 'rgba(44,28,16,0.22)'
   g.beginPath()
-  g.ellipse(EYE.x + 1, EYE.y + 2, 11, 6.5, -0.08, 0, Math.PI * 2)
+  g.ellipse(EYE.x + 1, EYE.y + 1.5, 13, 7.5, -0.08, 0, Math.PI * 2)
   g.fill()
-  g.strokeStyle = 'rgba(255,232,196,0.18)'
+  g.strokeStyle = 'rgba(255,232,196,0.20)'
+  g.lineWidth = 2.2
+  g.beginPath()
+  g.ellipse(EYE.x, EYE.y + 1, 14, 9.5, -0.06, Math.PI * 1.08, Math.PI * 1.9)
+  g.stroke()
+  g.strokeStyle = 'rgba(236,206,166,0.22)'
   g.lineWidth = 2
   g.beginPath()
-  g.ellipse(EYE.x, EYE.y + 1, 12, 8, -0.06, Math.PI * 1.08, Math.PI * 1.9)
+  g.ellipse(EYE.x + 1, EYE.y + 3, 10, 5.5, -0.05, Math.PI * 0.15, Math.PI * 0.85)
   g.stroke()
   g.restore()
 
-  // the nose: the wet pad at the top front, a slit nostril, the 3 px soft highlight
+  // the nose: a bare, dark, slightly wet pad wrapped round the top front corner
   g.save()
-  g.fillStyle = 'rgba(40,26,18,0.35)'
-  g.beginPath()
-  g.moveTo(111, 508)
-  g.quadraticCurveTo(112, 500, 124, 500)
-  g.quadraticCurveTo(132, 504, 132, 516)
-  g.quadraticCurveTo(130, 532, 118, 536)
-  g.quadraticCurveTo(111, 534, 110.5, 522)
-  g.closePath()
-  g.fill()
-  g.strokeStyle = '#1E130C'
+  const pad = new Path2D()
+  pad.moveTo(104, 523)
+  pad.bezierCurveTo(104, 512, 109, 504, 119, 500.8)
+  pad.bezierCurveTo(125, 499.8, 129, 501, 130, 504.5)
+  pad.bezierCurveTo(130.5, 512, 126, 522, 118, 526.5)
+  pad.bezierCurveTo(111, 530, 105, 529, 104, 523)
+  pad.closePath()
+  const pg = g.createLinearGradient(104, 500, 134, 534)
+  pg.addColorStop(0, 'rgba(66,46,36,0.62)')
+  pg.addColorStop(1, 'rgba(44,30,22,0.40)')
+  g.fillStyle = pg
+  g.fill(pad)
+  // the nostril: a comma, high on the pad, open toward the front
+  g.strokeStyle = '#170E09'
   g.lineCap = 'round'
-  g.lineWidth = 2
+  g.lineWidth = 2.2
   g.beginPath()
-  g.moveTo(116.5, 516)
-  g.quadraticCurveTo(121, 518.5, 124.5, 526)
+  g.moveTo(110.5, 512)
+  g.quadraticCurveTo(115.5, 511.5, 119, 517)
   g.stroke()
-  g.lineWidth = 1
-  g.strokeStyle = 'rgba(20,12,8,0.6)'
+  g.lineWidth = 1.3
   g.beginPath()
-  g.moveTo(124.5, 526)
-  g.lineTo(126, 528.5)
+  g.moveTo(119, 517)
+  g.quadraticCurveTo(120.4, 520, 119.4, 522.5)
   g.stroke()
-  const hl = g.createRadialGradient(116, 508, 0, 116, 508, 3.2)
-  hl.addColorStop(0, 'rgba(255,248,238,0.55)')
-  hl.addColorStop(1, 'rgba(255,248,238,0)')
+  // wet: one soft highlight on the top of the pad, cool from the sky, and a warm one on the front from the lantern
+  let hl = g.createRadialGradient(120, 503.2, 0, 120, 503.2, 5)
+  hl.addColorStop(0, 'rgba(226,236,250,0.55)')
+  hl.addColorStop(1, 'rgba(226,236,250,0)')
   g.fillStyle = hl
-  g.fillRect(110, 502, 12, 12)
-  // the divided upper lip: a faint groove from the nostril down
-  g.strokeStyle = 'rgba(25,15,9,0.32)'
+  g.save()
+  g.translate(120, 503.2)
+  g.scale(1.5, 0.5)
+  g.translate(-120, -503.2)
+  g.fillRect(110, 495, 20, 17)
+  g.restore()
+  hl = g.createRadialGradient(107.5, 520, 0, 107.5, 520, 4.5)
+  hl.addColorStop(0, 'rgba(255,214,160,0.50)')
+  hl.addColorStop(1, 'rgba(255,214,160,0)')
+  g.fillStyle = hl
+  g.fillRect(102, 514, 12, 12)
+  // the divided upper lip: a groove from under the nose down to the mouth
+  g.strokeStyle = 'rgba(25,15,9,0.34)'
   g.lineWidth = 1.2
   g.beginPath()
-  g.moveTo(120, 530)
-  g.quadraticCurveTo(116, 560, 116, 594)
+  g.moveTo(110, 531)
+  g.quadraticCurveTo(106.5, 556, 110.5, 579)
   g.stroke()
-  // the mouth: a short line low on the muzzle, slightly down-turned at the back
-  g.strokeStyle = 'rgba(28,17,10,0.85)'
-  g.lineWidth = 1.6
+  // the mouth: one calm line, level, with a short crease turned down behind the corner
+  g.strokeStyle = 'rgba(26,15,9,0.88)'
+  g.lineWidth = 1.7
   g.beginPath()
-  g.moveTo(113, 597)
-  g.bezierCurveTo(126, 598.5, 140, 599, 150, 600)
-  g.quadraticCurveTo(155, 601, 157, 604.5)
+  g.moveTo(LIP[4][0] + 0.5, LIP[4][1])
+  g.bezierCurveTo(124, 583.6, 140, 585.2, 158, 585)
+  g.quadraticCurveTo(166, 584.8, LIP[0][0], LIP[0][1])
   g.stroke()
-  // whisker pores and a few sparse whiskers, dark and short
-  g.fillStyle = 'rgba(30,18,10,0.45)'
-  for (const [x, y] of [[128, 556], [134, 562], [127, 566], [136, 572], [131, 575], [140, 566]]) {
+  g.strokeStyle = 'rgba(26,15,9,0.42)'
+  g.lineWidth = 1.3
+  g.beginPath()
+  g.moveTo(LIP[0][0], LIP[0][1])
+  g.quadraticCurveTo(174.5, 586, 175.5, 591)
+  g.stroke()
+  // the upper lip's soft overhang shadow on the lower one
+  g.strokeStyle = 'rgba(30,18,10,0.16)'
+  g.lineWidth = 3
+  g.beginPath()
+  g.moveTo(116, 584.5)
+  g.bezierCurveTo(128, 587, 144, 588.4, 164, 588)
+  g.stroke()
+  // whisker pads: three rows of pores, and long pale whiskers that catch the lantern
+  const roots: [number, number, number, number][] = [
+    [124, 548, -26, -7],
+    [131, 553, -30, -1],
+    [126, 558, -29, 5],
+    [134, 562, -32, 9],
+    [128, 567, -25, 13],
+    [137, 570, -22, 17],
+  ]
+  g.fillStyle = 'rgba(30,18,10,0.5)'
+  for (const [x, y] of roots) {
     g.beginPath()
-    g.arc(x, y, 0.8, 0, Math.PI * 2)
+    g.arc(x, y, 0.9, 0, Math.PI * 2)
     g.fill()
   }
-  g.strokeStyle = 'rgba(25,15,8,0.5)'
-  g.lineWidth = 0.7
-  for (const [x, y, dx, dy] of [[128, 556, -16, -4], [134, 562, -20, 2], [136, 572, -18, 8]]) {
+  for (const [x, y, dx, dy] of roots) {
+    const wg = g.createLinearGradient(x, y, x + dx, y + dy)
+    wg.addColorStop(0, 'rgba(60,40,26,0.7)')
+    wg.addColorStop(0.5, 'rgba(240,214,176,0.75)')
+    wg.addColorStop(1, 'rgba(255,226,180,0)')
+    g.strokeStyle = wg
+    g.lineWidth = 0.8
     g.beginPath()
     g.moveTo(x, y)
-    g.quadraticCurveTo(x + dx * 0.5, y + dy * 0.4 - 1, x + dx, y + dy)
+    g.quadraticCurveTo(x + dx * 0.5, y + dy * 0.35 - 1.5, x + dx, y + dy)
     g.stroke()
   }
   g.restore()
@@ -423,34 +512,41 @@ export function bakeCapy(R: number): CapySprites {
   // body (shoulders and back), behind the head
   const [bc, bg] = sprite(R)
   paintBase(bg, R, bodyPath, true, rnd)
-  paintFur(bg, bodyPath, true, 250, 430, 500, rnd)
+  paintFur(bg, bodyPath, true, 238, 448, 504, rnd)
   {
     // the back's top edge, lit, and its shadow side
     bg.save()
     bg.beginPath()
     bodyPath(bg)
     bg.clip()
-    const grd = bg.createLinearGradient(300, 520, 360, 600)
-    grd.addColorStop(0, 'rgba(255,230,190,0.08)')
-    grd.addColorStop(1, 'rgba(20,14,10,0.25)')
+    const grd = bg.createLinearGradient(300, 512, 372, 612)
+    grd.addColorStop(0, 'rgba(206,220,238,0.10)')
+    grd.addColorStop(0.3, 'rgba(22,16,18,0.10)')
+    grd.addColorStop(1, 'rgba(22,16,18,0.42)')
     bg.fillStyle = grd
-    bg.fillRect(250, 500, 190, 160)
+    bg.fillRect(236, 500, 215, 160)
+    // the nape: the head's shadow on the neck behind it
+    const ng = bg.createLinearGradient(292, 0, 330, 0)
+    ng.addColorStop(0, 'rgba(22,14,12,0.34)')
+    ng.addColorStop(1, 'rgba(22,14,12,0)')
+    bg.fillStyle = ng
+    bg.fillRect(236, 500, 96, 160)
     bg.restore()
   }
-  paintWet(bg, bodyPath, 252, 430, rnd)
+  paintWet(bg, bodyPath, 240, 448, rnd)
   const bp: [number, number, number][] = []
   // along the hump: the two curves of bodyPath
   const bez = (t: number, a: number, b: number, c: number, d: number) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d
-  for (let t = 0.35; t <= 1; t += 0.035) bp.push([bez(t, 258, 284, 318, 340) + rnd(), bez(t, 528, 520, 524, 546) + 1, -0.2 + t * 0.5 + (rnd() - 0.5) * 0.3])
-  for (let t = 0; t <= 0.8; t += 0.04) bp.push([bez(t, 340, 358, 380, 404) + rnd(), bez(t, 546, 566, 598, 632) + 1, 0.6 + t * 0.5 + (rnd() - 0.5) * 0.3])
+  for (let t = 0.55; t <= 1; t += 0.035) bp.push([bez(t, 246, 270, 298, 324) + rnd(), bez(t, 532, 521, 515, 518) + 1, -0.2 + t * 0.5 + (rnd() - 0.5) * 0.3])
+  for (let t = 0; t <= 0.8; t += 0.04) bp.push([bez(t, 324, 356, 386, 412) + rnd(), bez(t, 518, 523, 558, 612) + 1, 0.6 + t * 0.5 + (rnd() - 0.5) * 0.3])
   fringe(bg, bp, rnd)
 
   // head
   const [hc, hg] = sprite(R)
   paintBase(hg, R, headPath, false, rnd)
-  paintFur(hg, headPath, false, 104, 308, 492, rnd)
+  paintFur(hg, headPath, false, 98, 308, 492, rnd)
   shadeHead(hg)
-  paintWet(hg, headPath, 168, 306, rnd)
+  paintWet(hg, headPath, THROAT_X - 2, 306, rnd, 34)
   paintFace(hg)
   const hp: [number, number, number][] = []
   for (let x = 236; x < 300; x += 2.6) {
@@ -463,11 +559,11 @@ export function bakeCapy(R: number): CapySprites {
     // the back of the head fades into the neck behind it: no seam where the two sprites meet
     hg.save()
     hg.globalCompositeOperation = 'destination-out'
-    const fade = hg.createLinearGradient(282, 0, 308, 0)
+    const fade = hg.createLinearGradient(286, 0, 306, 0)
     fade.addColorStop(0, 'rgba(0,0,0,0)')
     fade.addColorStop(1, 'rgba(0,0,0,1)')
     hg.fillStyle = fade
-    hg.fillRect(282, 512, 30, 150)
+    hg.fillRect(286, 520, 30, 150)
     hg.restore()
   }
 
@@ -481,6 +577,12 @@ export function bakeCapy(R: number): CapySprites {
   jg.beginPath()
   jawPath(jg)
   jg.fill()
+  jg.globalCompositeOperation = 'destination-out'
+  const jf = jg.createLinearGradient(176, 0, 197, 0)
+  jf.addColorStop(0, 'rgba(0,0,0,0)')
+  jf.addColorStop(1, 'rgba(0,0,0,1)')
+  jg.fillStyle = jf
+  jg.fillRect(176, 570, 30, 60)
   jg.globalCompositeOperation = 'source-over'
 
   return { body: { c: bc, R }, head: { c: hc, R }, jaw: { c: jc, R } }
@@ -534,12 +636,23 @@ export function drawCapy(g: CanvasRenderingContext2D, S: CapySprites, pose: Capy
   sh.addColorStop(0, 'rgba(48,66,62,0.32)')
   sh.addColorStop(1, 'rgba(48,66,62,0)')
   g.fillStyle = sh
-  g.fillRect(118, y, 300, 7)
+  g.fillRect(THROAT_X - 2, y, 240, 7)
+  // the chin is clear of the water: its soft shadow lies on the surface under it
+  const cs = g.createRadialGradient(146, y + 3, 2, 146, y + 3, 40)
+  cs.addColorStop(0, 'rgba(40,58,56,0.34)')
+  cs.addColorStop(1, 'rgba(40,58,56,0)')
+  g.save()
+  g.translate(146, y + 3)
+  g.scale(1, 0.16)
+  g.translate(-146, -(y + 3))
+  g.fillStyle = cs
+  g.fillRect(100, y - 40, 96, 86)
+  g.restore()
   g.strokeStyle = 'rgba(255,255,255,0.55)'
   g.lineWidth = 1.2
   g.beginPath()
-  g.moveTo(116, y + 0.4)
-  g.quadraticCurveTo(250, y - 0.6, 412, y + 0.6)
+  g.moveTo(THROAT_X - 3, y + 0.4)
+  g.quadraticCurveTo(290, y - 0.6, 414, y + 0.6)
   g.stroke()
   g.strokeStyle = 'rgba(255,255,255,0.28)'
   g.lineWidth = 1
@@ -553,15 +666,17 @@ export function drawCapy(g: CanvasRenderingContext2D, S: CapySprites, pose: Capy
   g.restore()
 }
 
-function drawCapyAbove(g: CanvasRenderingContext2D, S: CapySprites, pose: CapyPose) {
+/** the animal above the surface only (no underwater ghost, no waterline): also what the water mirrors */
+export function drawCapyAbove(g: CanvasRenderingContext2D, S: CapySprites, pose: CapyPose) {
   g.save()
   g.translate(0, -pose.rise)
   // only what is above the water shows; the water is opaque
   g.beginPath()
   g.rect(BX - 20, BY - 60, BW + 60, WATER_Y + 1.5 - (BY - 60) + pose.rise)
   g.clip()
-  put(g, S.body)
   const tilt = headTilt(pose.yawn)
+  drawEar(g, pose.ear * 0.6, tilt, true)
+  put(g, S.body)
   g.save()
   if (tilt) {
     g.translate(HEAD_PIVOT.x, HEAD_PIVOT.y)
@@ -570,32 +685,41 @@ function drawCapyAbove(g: CanvasRenderingContext2D, S: CapySprites, pose: CapyPo
   }
   put(g, S.head)
   if (pose.yawn > 0) {
-    const open = (-pose.yawn * 16 * Math.PI) / 180
-    // the mouth's dark inside, between the upper lip and the dropped jaw (no teeth)
+    const open = (-pose.yawn * 20 * Math.PI) / 180
+    // the mouth's dark inside: a wedge between the upper lip and the dropped lower one (no teeth)
     g.save()
     const c = Math.cos(open)
     const s = Math.sin(open)
     const H = JAW_HINGE
     const rot = (x: number, y: number): [number, number] => [H.x + (x - H.x) * c - (y - H.y) * s, H.y + (x - H.x) * s + (y - H.y) * c]
-    // from the corner of the mouth forward: the upper lip stays, the lower lip comes down with the jaw
-    const lip: [number, number][] = [[160, 605], [150, 600.5], [132, 598.6], [113, 597]]
-    const low = lip.map(([x, y]) => rot(x, y + 1))
-    g.fillStyle = '#2E1912'
-    g.beginPath()
-    g.moveTo(lip[0][0] + 6, lip[0][1] + 1)
-    for (const [x, y] of lip) g.lineTo(x, y)
-    for (let i = low.length - 1; i >= 0; i--) g.lineTo(low[i][0], low[i][1])
-    g.closePath()
-    g.fill()
-    // the tongue, low in the mouth, in shadow
-    const m = rot(140, 600)
-    g.fillStyle = 'rgba(132,60,54,0.85)'
-    g.beginPath()
-    g.ellipse(m[0] + 2, m[1] - 4, 20, 5, open * 0.6, 0, Math.PI * 2)
-    g.fill()
+    const low = LIP.map(([x, y]) => rot(x, y + 0.5))
+    const mouth = new Path2D()
+    mouth.moveTo(H.x - 2, H.y - 3)
+    for (const [x, y] of LIP) mouth.lineTo(x, y)
+    for (let i = low.length - 1; i >= 0; i--) mouth.lineTo(low[i][0], low[i][1])
+    mouth.closePath()
+    const mg = g.createLinearGradient(112, 0, 176, 0)
+    mg.addColorStop(0, '#4A211A')
+    mg.addColorStop(1, '#1C0D09')
+    g.fillStyle = mg
+    g.fill(mouth)
+    // the tongue lies on the lower jaw, lit a little at its tip by the lantern
+    g.save()
+    g.clip(mouth)
     g.translate(H.x, H.y)
     g.rotate(open)
-    g.translate(-JAW_HINGE.x, -JAW_HINGE.y)
+    g.translate(-H.x, -H.y)
+    const tg = g.createLinearGradient(118, 0, 162, 0)
+    tg.addColorStop(0, '#C8776E')
+    tg.addColorStop(1, '#7A3A36')
+    g.fillStyle = tg
+    g.beginPath()
+    g.ellipse(140, 583.5, 24, 5.5, 0.02, 0, Math.PI * 2)
+    g.fill()
+    g.restore()
+    g.translate(H.x, H.y)
+    g.rotate(open)
+    g.translate(-H.x, -H.y)
     put(g, S.jaw)
     g.restore()
   }
@@ -610,99 +734,103 @@ function drawEye(g: CanvasRenderingContext2D, lid: number) {
   const { x, y } = EYE
   const shut = clamp(lid / 2, 0, 1)
   g.save()
-  // the almond (lower lid line fixed, the upper lid comes down over it)
-  const hh = 3.6 * (1 - shut)
-  g.fillStyle = '#140C08'
+  // the almond, 13 px long (the lower lid line is fixed, the upper lid comes down over it)
+  const hh = 5 * (1 - shut)
+  g.fillStyle = '#120A07'
   g.beginPath()
-  g.moveTo(x - 4.8, y + 0.8)
-  g.quadraticCurveTo(x - 0.5, y + 1 - hh * 0.4 - 0.4, x + 4.6, y - 0.4 - hh * 0.25)
-  g.quadraticCurveTo(x + 0.6, y + 3.3, x - 4.8, y + 0.8)
+  g.moveTo(x - 6.6, y + 1.2)
+  g.quadraticCurveTo(x - 0.5, y + 1 - hh, x + 6.4, y - 0.6)
+  g.quadraticCurveTo(x + 0.6, y + 4.2, x - 6.6, y + 1.2)
   g.fill()
   if (shut < 0.7) {
+    // the lantern in the eye: one small warm glint toward the front
+    g.fillStyle = 'rgba(255,226,180,0.9)'
     g.beginPath()
-    g.moveTo(x - 4.6, y + 1)
-    g.quadraticCurveTo(x, y - hh, x + 4.5, y - 0.2)
-    g.quadraticCurveTo(x + 0.5, y + 3.2, x - 4.6, y + 1)
-    g.fill()
-    // one 2 px highlight under the lid
-    g.fillStyle = 'rgba(255,250,240,0.85)'
-    g.beginPath()
-    g.arc(x - 1.2, y + 0.4 - hh * 0.35, 1, 0, Math.PI * 2)
+    g.ellipse(x - 2.6, y + 0.9 - hh * 0.2, 1.3, 1, 0, 0, Math.PI * 2)
     g.fill()
   }
-  // the heavy upper lid: a fold of skin and fur across the top of the eye
-  const ly = y + 0.6 - hh * 0.55
-  g.fillStyle = '#6E4F38'
+  // the heavy upper lid: a fold of skin and fur across the top half of the eye. Half closed is the expression.
+  const ly = y + 0.8 - hh * 0.5
+  g.fillStyle = '#6A4B35'
   g.beginPath()
-  g.moveTo(x - 6.5, y + 0.6)
-  g.quadraticCurveTo(x - 1, ly - 5.5, x + 6.4, y - 1.6)
-  g.quadraticCurveTo(x + 0.4, ly - 0.2, x - 6.5, y + 0.6)
+  g.moveTo(x - 8.4, y + 1)
+  g.quadraticCurveTo(x - 1, ly - 7.5, x + 8.2, y - 1.8)
+  g.quadraticCurveTo(x + 0.4, ly - 0.4, x - 8.4, y + 1)
   g.fill()
-  g.strokeStyle = '#1A100A'
-  g.lineWidth = 1.5
+  g.strokeStyle = '#170E09'
+  g.lineWidth = 1.7
   g.lineCap = 'round'
   g.beginPath()
-  g.moveTo(x - 5.6, y + 0.9)
-  g.quadraticCurveTo(x - 0.2, ly - 0.6, x + 5.6, y - 1)
+  g.moveTo(x - 7.4, y + 1.3)
+  g.quadraticCurveTo(x - 0.2, ly - 0.8, x + 7.4, y - 1.1)
   g.stroke()
-  // the lid fold above, and the lower lid's soft line
-  g.strokeStyle = 'rgba(40,24,14,0.55)'
+  // the fold above the lid, and the lower lid's soft line
+  g.strokeStyle = 'rgba(40,24,14,0.5)'
   g.lineWidth = 1
   g.beginPath()
-  g.moveTo(x - 5, y - 2.6)
-  g.quadraticCurveTo(x, y - 6.4, x + 6, y - 4)
+  g.moveTo(x - 6.5, y - 3.4)
+  g.quadraticCurveTo(x, y - 8.2, x + 8, y - 5)
   g.stroke()
-  g.strokeStyle = 'rgba(40,24,14,0.35)'
+  g.strokeStyle = 'rgba(40,24,14,0.38)'
   g.beginPath()
-  g.moveTo(x - 4, y + 3)
-  g.quadraticCurveTo(x + 1, y + 4.4, x + 5, y + 1.6)
+  g.moveTo(x - 5, y + 4)
+  g.quadraticCurveTo(x + 1, y + 5.8, x + 6.5, y + 2.2)
   g.stroke()
   g.restore()
 }
 
 /** the near ear: small, round, nearly bare, set far back behind the eye; flicks 20 degrees */
-function drawEar(g: CanvasRenderingContext2D, flick: number, tilt: number) {
+function drawEar(g: CanvasRenderingContext2D, flick: number, tilt: number, far = false) {
   g.save()
   if (tilt) {
     g.translate(HEAD_PIVOT.x, HEAD_PIVOT.y)
     g.rotate(tilt)
     g.translate(-HEAD_PIVOT.x, -HEAD_PIVOT.y)
   }
-  const bx = EAR.x
-  const by = EAR.y + 5
-  g.translate(bx, by)
-  g.rotate((-flick * 20 * Math.PI) / 180)
+  const k = far ? 0.82 : 1.2
+  g.translate(far ? EAR.x - 15 : EAR.x, far ? EAR.y - 2.5 : EAR.y + 6)
+  g.rotate((-flick * 20 * Math.PI) / 180 + (far ? -0.12 : 0.06))
+  g.scale(k, k)
   // the outer ear: a rounded cup, darker and less furred than the head
-  g.fillStyle = '#5E4230'
-  g.beginPath()
-  g.moveTo(-6, 2)
-  g.bezierCurveTo(-8, -6, -4, -11.5, 1, -11.5)
-  g.bezierCurveTo(6.5, -11.5, 8.5, -5, 7, 2)
-  g.closePath()
-  g.fill()
-  // the inside, in shadow
-  g.fillStyle = '#3A271B'
-  g.beginPath()
-  g.moveTo(-3.6, 1)
-  g.bezierCurveTo(-4.8, -5, -2, -8.6, 1.2, -8.4)
-  g.bezierCurveTo(3.2, -8, 3.6, -3.5, 2.6, 1)
-  g.closePath()
-  g.fill()
-  // the rim catches the light
-  g.strokeStyle = 'rgba(210,170,128,0.55)'
-  g.lineWidth = 1
-  g.beginPath()
-  g.moveTo(-6.2, 0)
-  g.bezierCurveTo(-7.6, -6, -4, -11, 1, -11.2)
-  g.stroke()
-  // short fur at its base so it grows out of the head
-  g.strokeStyle = 'rgba(150,108,72,0.9)'
-  g.lineWidth = 1.2
-  for (let i = 0; i < 6; i++) {
-    const x = -6 + i * 2.6
+  const cup = new Path2D()
+  cup.moveTo(-6.4, 2)
+  cup.bezierCurveTo(-8.6, -6, -4.6, -12, 0.8, -12)
+  cup.bezierCurveTo(6.6, -12, 8.8, -5, 7.2, 2)
+  cup.closePath()
+  g.fillStyle = far ? '#4A3426' : '#62452F'
+  g.fill(cup)
+  if (!far) {
+    // the inside, in shadow, with a warm edge of light coming through the thin skin at the front
+    g.fillStyle = '#35231A'
     g.beginPath()
-    g.moveTo(x, 3)
-    g.lineTo(x + 4, 0.5)
+    g.moveTo(-3.8, 1)
+    g.bezierCurveTo(-5, -5, -2.2, -9, 1.2, -8.8)
+    g.bezierCurveTo(3.4, -8.4, 3.8, -3.5, 2.8, 1)
+    g.closePath()
+    g.fill()
+    g.strokeStyle = 'rgba(226,172,120,0.60)'
+    g.lineWidth = 1.1
+    g.beginPath()
+    g.moveTo(-6.4, 0)
+    g.bezierCurveTo(-8, -6, -4.4, -11.4, 0.8, -11.6)
+    g.stroke()
+    // short fur at its base so it grows out of the head
+    g.strokeStyle = 'rgba(150,108,72,0.9)'
+    g.lineWidth = 1.1
+    g.lineCap = 'round'
+    for (let i = 0; i < 6; i++) {
+      const x = -6.4 + i * 2.6
+      g.beginPath()
+      g.moveTo(x, 3.2)
+      g.lineTo(x + 4, 0.2)
+      g.stroke()
+    }
+  } else {
+    g.strokeStyle = 'rgba(206,220,238,0.30)'
+    g.lineWidth = 1
+    g.beginPath()
+    g.moveTo(-6, -2)
+    g.bezierCurveTo(-7.4, -7, -4, -11.4, 0.8, -11.6)
     g.stroke()
   }
   g.restore()

@@ -286,28 +286,79 @@ export function drawFruit(g: CanvasRenderingContext2D, s: FruitSprite, x: number
 }
 
 /** a floating mandarin: the top two thirds above the water, a 1 px light line where it meets it */
-export function drawFloating(g: CanvasRenderingContext2D, s: FruitSprite, x: number, y: number, rot: number) {
+/** a floating mandarin: its short reflection and a contact shade on the water, the fruit above a waterline that is the
+ *  front half of an ellipse (it wraps the fruit, it is not a ruler cut), the part just under it seen through the milky
+ *  water, and the meniscus on the same arc. `y0` is where it rests. */
+export function drawFloating(g: CanvasRenderingContext2D, s: FruitSprite, x: number, y0: number, rot: number, sink = 0) {
   const W = FRUIT_W + PAD * 2
   const H = FRUIT_H + PAD * 2
-  const wl = y + s.b * 0.33
+  // the water line stays where the surface is; the fruit is `sink` px lower in it (just after it has gone in)
+  const wl = y0 + s.b * 0.3
+  const y = y0 + sink
+  const hw = s.a * Math.sqrt(1 - 0.3 * 0.3) + 0.5
+  const sag = 4.2
+  // 1. its short reflection: the lit top, mirrored under the line, squashed, 26%
   g.save()
   g.beginPath()
-  g.rect(x - W, y - H, W * 2, wl - (y - H))
+  g.rect(x - W, wl, W * 2, 26)
+  g.clip()
+  g.globalAlpha = 0.26
+  g.translate(x, wl + (wl - y) * 0.6)
+  g.scale(1, -0.6)
+  g.rotate(rot)
+  g.drawImage(s.c, -W / 2, -H / 2, W, H)
+  g.restore()
+  // 2. a contact shade on the water, wider than the fruit
+  const cs = g.createRadialGradient(x, wl + 3, 2, x, wl + 3, hw + 12)
+  cs.addColorStop(0, 'rgba(46,70,66,0.30)')
+  cs.addColorStop(1, 'rgba(46,70,66,0)')
+  g.save()
+  g.translate(x, wl + 3)
+  g.scale(1, 0.24)
+  g.translate(-x, -(wl + 3))
+  g.fillStyle = cs
+  g.fillRect(x - hw - 14, wl - hw - 12, hw * 2 + 28, hw * 2 + 30)
+  g.restore()
+  // 3. the fruit above the line: everything above the front arc of the waterline ellipse
+  g.save()
+  g.beginPath()
+  g.moveTo(x - W, y - H)
+  g.lineTo(x + W, y - H)
+  g.lineTo(x + W, wl)
+  g.lineTo(x + hw, wl)
+  g.ellipse(x, wl, hw, sag, 0, 0, Math.PI)
+  g.lineTo(x - W, wl)
+  g.closePath()
   g.clip()
   g.translate(x, y)
   g.rotate(rot)
   g.drawImage(s.c, -W / 2, -H / 2, W, H)
   g.restore()
-  // the water line across it
-  const hw = s.a * Math.sqrt(1 - 0.33 * 0.33) + 1
-  g.strokeStyle = 'rgba(240,250,245,0.75)'
+  // 4. the part under the line, through the milky water: a fifth of it, for 10 px
+  g.save()
+  g.beginPath()
+  g.rect(x - W, wl, W * 2, 10)
+  g.clip()
+  g.globalAlpha = 0.2
+  g.translate(x, y)
+  g.rotate(rot)
+  g.drawImage(s.c, -W / 2, -H / 2, W, H)
+  g.restore()
+  // 5. the meniscus: a bright line that climbs the peel on the front arc, a dark one and a faint one outside it
+  g.lineCap = 'round'
+  g.strokeStyle = 'rgba(244,252,248,0.85)'
+  g.lineWidth = 1.2
+  g.beginPath()
+  g.ellipse(x, wl, hw, sag, 0, 0.12, Math.PI - 0.12)
+  g.stroke()
+  g.strokeStyle = 'rgba(60,88,84,0.22)'
   g.lineWidth = 1
   g.beginPath()
-  g.ellipse(x, wl, hw, 2.2, 0, 0, Math.PI)
+  g.ellipse(x, wl + 2.2, hw + 5, sag + 2, 0, 0.05, Math.PI - 0.05)
   g.stroke()
-  g.strokeStyle = 'rgba(70,96,92,0.18)'
+  g.strokeStyle = 'rgba(244,252,248,0.30)'
   g.beginPath()
-  g.ellipse(x, wl + 1.5, hw + 4, 3.5, 0, 0, Math.PI)
+  g.ellipse(x, wl + 3.5, hw + 12, sag + 4.5, 0, 0.3, Math.PI - 0.3)
   g.stroke()
 }
 

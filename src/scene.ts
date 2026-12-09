@@ -102,11 +102,11 @@ function fence(v: View, x0: number, x1: number): HTMLCanvasElement {
     const top = 92 + rnd() * 18
     const grd = g.createLinearGradient(x, 0, x + pw, 0)
     const t = rnd()
-    const mid = t < 0.5 ? '#51627A' : '#48586F'
-    grd.addColorStop(0, '#36435A')
+    const mid = t < 0.5 ? '#46566C' : '#3F4E63'
+    grd.addColorStop(0, '#323E53')
     grd.addColorStop(0.35, mid)
-    grd.addColorStop(0.7, '#3C4A60')
-    grd.addColorStop(1, '#2C374A')
+    grd.addColorStop(0.7, '#38455A')
+    grd.addColorStop(1, '#2B3547')
     g.fillStyle = grd
     g.fillRect(x, top, pw, 640 - top)
     // nodes
@@ -128,14 +128,19 @@ function fence(v: View, x0: number, x1: number): HTMLCanvasElement {
     x += pw + 1.5
   }
   // two cross rails of split bamboo, tied, with snow along the upper one
-  for (const ry of [210, 455]) {
-    const grd = g.createLinearGradient(0, ry - 8, 0, ry + 8)
-    grd.addColorStop(0, '#5A6B84')
-    grd.addColorStop(1, '#2E394C')
+  for (const ry of [236]) {
+    const grd = g.createLinearGradient(0, ry - 7, 0, ry + 7)
+    grd.addColorStop(0, '#4A5A72')
+    grd.addColorStop(1, '#2A3446')
     g.fillStyle = grd
-    g.fillRect(x0, ry - 8, x1 - x0, 16)
-    g.fillStyle = '#D5DFEA'
-    g.fillRect(x0, ry - 12, x1 - x0, 5)
+    g.fillRect(x0, ry - 7, x1 - x0, 14)
+    // a thin, broken line of snow lying on it
+    g.fillStyle = 'rgba(206,218,232,0.55)'
+    for (let sx = x0; sx < x1; ) {
+      const len = 30 + rnd() * 70
+      g.fillRect(sx, ry - 9.5, len, 3)
+      sx += len + 6 + rnd() * 26
+    }
   }
   void v
   return c
@@ -144,12 +149,20 @@ function fence(v: View, x0: number, x1: number): HTMLCanvasElement {
 export interface Scene {
   back: HTMLCanvasElement
   front: HTMLCanvasElement
+  /** the colour of the back layer's top row: the fill above it when the camera pans down */
+  top: string
+  /** device px of extra set baked above the view (both layers are drawn this much higher) */
+  head: number
 }
 
 /** draws one mandarin for the bucket (the scene does not depend on the fruit module's label sprites) */
 export type FruitPainter = (g: CanvasRenderingContext2D, x: number, y: number, scale: number, idx: number, rot: number) => void
 
-export function bakeScene(v: View, paintFruit: FruitPainter): Scene {
+/** `headroom` (design px): the back and front layers are baked this much taller at the top, so a camera pan of up to
+ *  that much shows more of the set instead of a fill (desktop, where the view's top is inside the fence) */
+export function bakeScene(v0: View, paintFruit: FruitPainter, headroom = 0): Scene {
+  const head = Math.round(headroom * v0.s * v0.dpr)
+  const v: View = head ? { ...v0, oy: v0.oy + head / v0.dpr, h: v0.h + head / v0.dpr } : v0
   const [x0, x1] = spanX(v)
   const top = -v.oy / v.s - 4
   const bottom = (v.h - v.oy) / v.s + 4
@@ -172,21 +185,24 @@ export function bakeScene(v: View, paintFruit: FruitPainter): Scene {
   g.imageSmoothingQuality = 'high'
   g.drawImage(f, x0, 0, f.width / 0.22, f.height / 0.22)
   // dusk: darker at the top of the fence, a cold haze low down
-  grd = g.createLinearGradient(0, 80, 0, 640)
-  grd.addColorStop(0, 'rgba(18,24,36,0.45)')
-  grd.addColorStop(0.6, 'rgba(18,24,36,0.05)')
-  grd.addColorStop(1, 'rgba(150,170,190,0.12)')
+  grd = g.createLinearGradient(0, 60, 0, 640)
+  grd.addColorStop(0, 'rgba(20,26,38,0.92)')
+  grd.addColorStop(0.16, 'rgba(18,24,36,0.62)')
+  grd.addColorStop(0.5, 'rgba(18,24,36,0.26)')
+  grd.addColorStop(0.8, 'rgba(18,24,36,0.04)')
+  grd.addColorStop(1, 'rgba(150,170,190,0.14)')
   g.fillStyle = grd
-  g.fillRect(x0, 80, x1 - x0, 560)
+  g.fillRect(x0, top, x1 - x0, 640 - top)
 
   // the lantern's light on the fence and the snow
   const L = LANTERN
-  const glow = g.createRadialGradient(L.x, L.y, 4, L.x, L.y, 150)
-  glow.addColorStop(0, 'rgba(255,200,130,0.42)')
-  glow.addColorStop(0.35, 'rgba(255,190,120,0.14)')
-  glow.addColorStop(1, 'rgba(255,190,120,0)')
+  const glow = g.createRadialGradient(L.x, L.y, 4, L.x, L.y, 250)
+  glow.addColorStop(0, 'rgba(255,200,130,0.50)')
+  glow.addColorStop(0.2, 'rgba(255,186,116,0.24)')
+  glow.addColorStop(0.55, 'rgba(255,176,110,0.08)')
+  glow.addColorStop(1, 'rgba(255,176,110,0)')
   g.fillStyle = glow
-  g.fillRect(L.x - 160, L.y - 160, 320, 320)
+  g.fillRect(L.x - 250, L.y - 250, 500, 500)
 
   // the lantern on its post
   g.fillStyle = '#2A2622'
@@ -274,16 +290,22 @@ export function bakeScene(v: View, paintFruit: FruitPainter): Scene {
     g.quadraticCurveTo(cx, y - 1.5, cx + len / 2, y + 0.5)
     g.stroke()
   }
-  // the lantern's warm smear on the water
-  const lr = g.createRadialGradient(L.x + 6, wy0 + 30, 2, L.x + 6, wy0 + 34, 70)
-  lr.addColorStop(0, 'rgba(255,214,150,0.26)')
-  lr.addColorStop(1, 'rgba(255,214,150,0)')
+  // the lantern on the water: a column of short warm dashes under it, wider and fainter toward us
+  for (let i = 0; i < 13; i++) {
+    const u = i / 12
+    const y = wy0 + 12 + u * u * 96 + rnd() * 2
+    const w = 10 + u * 30 + rnd() * 10
+    const cx = L.x + (rnd() - 0.5) * (4 + u * 14)
+    g.fillStyle = `rgba(255,214,150,${(0.55 * (1 - u) ** 1.4 + 0.05).toFixed(3)})`
+    g.beginPath()
+    g.ellipse(cx, y, w / 2, 1.1 + u * 1.3, 0, 0, Math.PI * 2)
+    g.fill()
+  }
+  const lr = g.createRadialGradient(L.x, wy0 + 40, 2, L.x, wy0 + 40, 120)
+  lr.addColorStop(0, 'rgba(255,208,146,0.20)')
+  lr.addColorStop(1, 'rgba(255,208,146,0)')
   g.fillStyle = lr
-  g.save()
-  g.scale(1, 0.45)
-  g.translate(0, (wy0 + 34) / 0.45 - (wy0 + 34))
-  g.fillRect(L.x - 80, wy0 - 40, 180, 160)
-  g.restore()
+  g.fillRect(L.x - 120, wy0, 240, 170)
   // the capybara's shadow on the water, in front of it
   const cs = g.createRadialGradient(270, WATER_Y + 6, 10, 270, WATER_Y + 8, 120)
   cs.addColorStop(0, 'rgba(50,70,66,0.26)')
@@ -314,7 +336,8 @@ export function bakeScene(v: View, paintFruit: FruitPainter): Scene {
     x += w * 0.75
   }
   bucket(h, paintFruit, rnd)
-  return { back, front }
+  const px = back.getContext('2d')!.getImageData(0, 0, 1, 1).data
+  return { back, front, top: `rgb(${px[0]},${px[1]},${px[2]})`, head }
 }
 
 /** a wooden bucket on the near rim, full of mandarins */
@@ -512,14 +535,20 @@ export interface Ring {
 }
 
 export function drawRings(g: CanvasRenderingContext2D, rings: Ring[]) {
-  g.lineWidth = 1
   for (const r of rings) {
     const u = r.t / 1.6
     if (u < 0 || u > 1) continue
-    const rx = 6 + u * 46 * r.big
-    g.strokeStyle = `rgba(255,255,255,${0.35 * (1 - u)})`
+    // each ring is a pair: a light crest and, just inside it, its dark trough; fast out, slow to spread
+    const rx = 8 + 54 * r.big * (1 - (1 - u) * (1 - u))
+    g.lineWidth = 1.25
+    g.strokeStyle = `rgba(255,255,255,${0.5 * (1 - u)})`
     g.beginPath()
-    g.ellipse(r.x, r.y, rx, rx * 0.22, 0, 0, Math.PI * 2)
+    g.ellipse(r.x, r.y, rx, rx * 0.26, 0, 0, Math.PI * 2)
+    g.stroke()
+    g.lineWidth = 1
+    g.strokeStyle = `rgba(52,80,76,${0.18 * (1 - u)})`
+    g.beginPath()
+    g.ellipse(r.x, r.y, rx - 1, (rx - 1) * 0.26, 0, 0, Math.PI * 2)
     g.stroke()
   }
 }
