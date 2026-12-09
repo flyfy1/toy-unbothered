@@ -1,0 +1,40 @@
+{
+  "name": "Unbothered · integ.life",
+  "short_name": "Unbothered",
+  "description": "A capybara sits in a winter hot bath. You stack mandarins on its flat head, each with something written on it: the weekly report, one more requirement, \"you there?\". It does not react. Lean the pile too far and the top slides into the bath and floats; that is a yuzu bath, which it wanted anyway. A tiny calming toy, no sign-up.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#3C4A60",
+  "theme_color": "#3C4A60",
+  "categories": [
+    "games",
+    "entertainment",
+    "lifestyle"
+  ],
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
